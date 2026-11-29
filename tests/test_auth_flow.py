@@ -97,12 +97,13 @@ def test_config_without_cognito_domain_offers_no_login_url(client):
     assert body["cognito_login_url"] is None
 
 
-def test_page_does_not_build_its_own_login_url(client):
-    """The page must take the login URL from /config, never hard-code one."""
+def test_page_uses_app_owned_login_form(client):
+    """The page owns the login form and does not embed Cognito's hosted UI URL."""
     response = client(_settings()).get("/")
     assert response.status_code == 200
     assert "amazoncognito.com" not in response.text
-    assert "auth.cognito_login_url" in response.text
+    assert "loginRequest()" in response.text
+    assert "auth.cognito_login_url" not in response.text
 
 
 def test_page_serves_build_free_frontend(client):
@@ -115,6 +116,30 @@ def test_page_serves_build_free_frontend(client):
 
 
 # --- /auth/token --------------------------------------------------------------
+
+
+def test_login_uses_cognito_initiate_auth(client, monkeypatch):
+    captured = {}
+
+    class FakeCognito:
+        def initiate_auth(self, **kwargs):
+            captured.update(kwargs)
+            return {"AuthenticationResult": {"AccessToken": "token", "IdToken": "id"}}
+
+    monkeypatch.setattr(main_module, "_cognito_client", lambda: FakeCognito())
+    response = client(_settings()).post(
+        "/auth/login",
+        json={"email": "person@example.com", "password": "Password!12345"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["AccessToken"] == "token"
+    assert captured["ClientId"] == CLIENT_ID
+    assert captured["AuthFlow"] == "USER_PASSWORD_AUTH"
+    assert captured["AuthParameters"] == {
+        "USERNAME": "person@example.com",
+        "PASSWORD": "Password!12345",
+    }
 
 
 class _FakeResponse:
