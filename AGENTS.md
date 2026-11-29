@@ -13,6 +13,9 @@ setup.
 
 ## Rules
 
+- Never push directly to `main`. Work on a feature branch, push it, and open a
+  pull request. Treat GitHub branch protection as the final enforcement layer;
+  do not bypass it with administrative or force pushes.
 - Search reaches a course through an engine adapter: a course is a row in
   `tee-time-finder-courses`, not a subclass. To make a newly discovered course
   searchable, follow `docs/provider-adapters.md`.
