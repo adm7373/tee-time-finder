@@ -56,7 +56,9 @@ def _cognito_error(error: ClientError) -> HTTPException:
         "InvalidPasswordException": "Password does not meet the requirements.",
         "InvalidParameterException": "Enter a valid email, password, and verification code.",
     }
-    return HTTPException(status_code=400, detail=messages.get(code, "Signup failed. Please try again."))
+    return HTTPException(
+        status_code=400, detail=messages.get(code, "Signup failed. Please try again.")
+    )
 
 
 _INDEX_HTML_PATH = Path(__file__).parent / "static" / "index.html"
@@ -76,7 +78,9 @@ def page() -> str:
 @app.post("/auth/signup")
 def signup(payload: SignupRequest) -> dict[str, str]:
     if not settings.cognito_user_pool_id or not settings.cognito_app_client_id:
-        raise HTTPException(status_code=503, detail="Cognito authentication is not configured")
+        raise HTTPException(
+            status_code=503, detail="Cognito authentication is not configured"
+        )
     try:
         _cognito_client().sign_up(
             ClientId=settings.cognito_app_client_id,
@@ -92,7 +96,9 @@ def signup(payload: SignupRequest) -> dict[str, str]:
 @app.post("/auth/confirm")
 def confirm_signup(payload: ConfirmationRequest) -> dict[str, str]:
     if not settings.cognito_app_client_id:
-        raise HTTPException(status_code=503, detail="Cognito authentication is not configured")
+        raise HTTPException(
+            status_code=503, detail="Cognito authentication is not configured"
+        )
     try:
         _cognito_client().confirm_sign_up(
             ClientId=settings.cognito_app_client_id,
@@ -107,7 +113,9 @@ def confirm_signup(payload: ConfirmationRequest) -> dict[str, str]:
 @app.post("/auth/resend")
 def resend_confirmation(payload: ConfirmationRequest) -> dict[str, str]:
     if not settings.cognito_app_client_id:
-        raise HTTPException(status_code=503, detail="Cognito authentication is not configured")
+        raise HTTPException(
+            status_code=503, detail="Cognito authentication is not configured"
+        )
     try:
         _cognito_client().resend_confirmation_code(
             ClientId=settings.cognito_app_client_id,
@@ -115,7 +123,9 @@ def resend_confirmation(payload: ConfirmationRequest) -> dict[str, str]:
         )
     except ClientError as error:
         raise _cognito_error(error)
-    return {"message": "A new verification code was sent. Check your spam or junk folder if needed."}
+    return {
+        "message": "A new verification code was sent. Check your spam or junk folder if needed."
+    }
 
 
 @app.post("/auth/token")
@@ -168,9 +178,7 @@ def exchange_code(payload: dict[str, str]) -> dict[str, object]:
 
 
 @app.post("/admin/{step}")
-def run_step(
-    step: str, user: dict = Depends(require_admin)
-) -> dict[str, object]:
+def run_step(step: str, user: dict = Depends(require_admin)) -> dict[str, object]:
     """Start one worker and return immediately.
 
     Admin-only: membership of the Cognito ``admins`` group is the permission.
@@ -211,7 +219,9 @@ def list_courses(user: dict = Depends(require_admin)) -> dict[str, object]:
     courses = []
     for row in rows:
         item = dict(row)
-        if "distance_from_zip" in item and hasattr(item["distance_from_zip"], "__float__"):
+        if "distance_from_zip" in item and hasattr(
+            item["distance_from_zip"], "__float__"
+        ):
             item["distance_from_zip"] = float(item["distance_from_zip"])
         label = item.get("provider") or "unknown"
         engine = ENGINE_PROVIDERS.get(label)
@@ -236,7 +246,11 @@ def list_courses(user: dict = Depends(require_admin)) -> dict[str, object]:
     courses.sort(
         key=lambda x: (
             x["hidden"],
-            x.get("distance_from_zip") if x.get("distance_from_zip") is not None else 999,
+            (
+                x.get("distance_from_zip")
+                if x.get("distance_from_zip") is not None
+                else 999
+            ),
             x.get("name", ""),
         )
     )
@@ -246,9 +260,12 @@ def list_courses(user: dict = Depends(require_admin)) -> dict[str, object]:
     return {
         "metrics": {
             "total": sum(by_provider.values()),
-            "teeitup": by_provider.get("teeitup", 0) + by_provider.get("teeitup-confirmed", 0),
+            "teeitup": by_provider.get("teeitup", 0)
+            + by_provider.get("teeitup-confirmed", 0),
             "other": sum(
-                v for k, v in by_provider.items() if k not in ("teeitup", "teeitup-confirmed", "unknown")
+                v
+                for k, v in by_provider.items()
+                if k not in ("teeitup", "teeitup-confirmed", "unknown")
             ),
             "unknown": by_provider.get("unknown", 0),
             "searchable": searchable_count,
@@ -257,6 +274,40 @@ def list_courses(user: dict = Depends(require_admin)) -> dict[str, object]:
         },
         "courses": courses,
     }
+
+
+@app.get("/admin/users")
+def list_users(user: dict = Depends(require_admin)) -> dict[str, object]:
+    """List non-sensitive Cognito account metadata for administrators."""
+    client = boto3.client("cognito-idp", region_name=settings.cognito_region)
+    users = []
+    paginator = client.get_paginator("list_users")
+    for page in paginator.paginate(UserPoolId=settings.cognito_user_pool_id):
+        for item in page.get("Users", []):
+            attributes = {
+                attribute["Name"]: attribute.get("Value", "")
+                for attribute in item.get("Attributes", [])
+            }
+            users.append(
+                {
+                    "email": attributes.get("email", ""),
+                    "email_verified": attributes.get("email_verified") == "true",
+                    "status": item.get("UserStatus", "UNKNOWN"),
+                    "enabled": bool(item.get("Enabled")),
+                    "created_at": (
+                        item["UserCreateDate"].isoformat()
+                        if item.get("UserCreateDate")
+                        else None
+                    ),
+                    "last_modified_at": (
+                        item["UserLastModifiedDate"].isoformat()
+                        if item.get("UserLastModifiedDate")
+                        else None
+                    ),
+                }
+            )
+    users.sort(key=lambda item: item["email"].lower())
+    return {"users": users, "count": len(users)}
 
 
 class CourseUpdate(BaseModel):

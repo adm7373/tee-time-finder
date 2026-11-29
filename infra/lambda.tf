@@ -34,6 +34,20 @@ resource "aws_iam_role_policy" "api_invoke_workers" {
   policy = data.aws_iam_policy_document.api_invoke_workers.json
 }
 
+data "aws_iam_policy_document" "api_list_users" {
+  statement {
+    effect    = "Allow"
+    actions   = ["cognito-idp:ListUsers"]
+    resources = [aws_cognito_user_pool.main.arn]
+  }
+}
+
+resource "aws_iam_role_policy" "api_list_users" {
+  name   = "${var.project_name}-list-users"
+  role   = aws_iam_role.lambda_execution.id
+  policy = data.aws_iam_policy_document.api_list_users.json
+}
+
 resource "aws_iam_role_policy_attachment" "lambda_logs" {
   role       = aws_iam_role.lambda_execution.name
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"

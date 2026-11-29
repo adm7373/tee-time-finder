@@ -194,13 +194,12 @@ def test_signup_does_not_disclose_existing_accounts(client, monkeypatch):
 
     class FakeCognito:
         def sign_up(self, **kwargs):
-            raise ClientError(
-                {"Error": {"Code": "UsernameExistsException"}}, "SignUp"
-            )
+            raise ClientError({"Error": {"Code": "UsernameExistsException"}}, "SignUp")
 
     monkeypatch.setattr(main_module, "_cognito_client", lambda: FakeCognito())
     response = client(_settings()).post(
-        "/auth/signup", json={"email": "person@example.com", "password": "Password!12345"}
+        "/auth/signup",
+        json={"email": "person@example.com", "password": "Password!12345"},
     )
 
     assert response.status_code == 400
@@ -220,12 +219,18 @@ def test_confirm_and_resend_use_cognito_api(client, monkeypatch):
     monkeypatch.setattr(main_module, "_cognito_client", lambda: FakeCognito())
     test_client = client(_settings())
 
-    assert test_client.post(
-        "/auth/confirm", json={"email": "person@example.com", "code": "123456"}
-    ).status_code == 200
-    assert test_client.post(
-        "/auth/resend", json={"email": "person@example.com", "code": ""}
-    ).status_code == 200
+    assert (
+        test_client.post(
+            "/auth/confirm", json={"email": "person@example.com", "code": "123456"}
+        ).status_code
+        == 200
+    )
+    assert (
+        test_client.post(
+            "/auth/resend", json={"email": "person@example.com", "code": ""}
+        ).status_code
+        == 200
+    )
     assert calls[0][1]["ConfirmationCode"] == "123456"
     assert calls[1][1]["Username"] == "person@example.com"
 

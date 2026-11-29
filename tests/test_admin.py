@@ -63,6 +63,47 @@ def test_admin_page_hides_the_section_from_non_admins():
     }
 
 
+def test_admin_users_returns_safe_cognito_metadata(client, monkeypatch):
+    from app import main as main_module
+
+    class FakePaginator:
+        def paginate(self, **kwargs):
+            return [
+                {
+                    "Users": [
+                        {
+                            "Attributes": [
+                                {"Name": "email", "Value": "admin@example.com"},
+                                {"Name": "email_verified", "Value": "true"},
+                            ],
+                            "UserStatus": "CONFIRMED",
+                            "Enabled": True,
+                        }
+                    ]
+                }
+            ]
+
+    class FakeCognito:
+        def get_paginator(self, name):
+            assert name == "list_users"
+            return FakePaginator()
+
+    monkeypatch.setattr(main_module.boto3, "client", lambda *a, **k: FakeCognito())
+    response = client.get("/admin/users")
+
+    assert response.status_code == 200
+    assert response.json()["users"] == [
+        {
+            "email": "admin@example.com",
+            "email_verified": True,
+            "status": "CONFIRMED",
+            "enabled": True,
+            "created_at": None,
+            "last_modified_at": None,
+        }
+    ]
+
+
 def test_seed_step_is_gone(client):
     """Canonical courses are rows now; nothing in code to re-seed them from."""
     assert client.post("/admin/seed").status_code == 404

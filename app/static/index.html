@@ -124,6 +124,15 @@
               x-text="adminMetrics.total ? adminMetrics.total + ' courses' : '•'"
             ></span>
           </button>
+          <button
+            type="button"
+            @click="activeTab = 'users'; if (!adminUsers.length) loadAdminUsers()"
+            :class="activeTab === 'users' ? 'border-amber-700 text-amber-950 font-semibold' : 'border-transparent text-stone-500 hover:text-stone-800 font-medium'"
+            class="border-b-2 py-2 px-3 text-sm transition flex items-center gap-2"
+          >
+            <span>👥 Users</span>
+            <span class="bg-stone-100 text-stone-700 text-xs px-2 py-0.5 rounded-full font-semibold border border-stone-300" x-text="adminUsers.length"></span>
+          </button>
         </nav>
       </template>
 
@@ -548,6 +557,31 @@
 
       </div>
 
+      <div x-show="activeTab === 'users' && isAdmin" class="space-y-6">
+        <div class="flex items-center justify-between bg-amber-50 border border-amber-200 rounded-xl p-5 shadow-sm">
+          <div>
+            <h2 class="text-base font-bold text-amber-950">Registered Users</h2>
+            <p class="text-xs text-amber-800 mt-1">Account status and verification metadata only. Credentials are never displayed.</p>
+          </div>
+          <button @click="loadAdminUsers()" :disabled="usersLoading" class="bg-amber-800 hover:bg-amber-900 disabled:opacity-50 text-white text-xs font-semibold px-3 py-2 rounded-lg">Refresh</button>
+        </div>
+        <div class="bg-white rounded-xl border border-stone-200 shadow-sm overflow-hidden">
+          <div class="p-4 border-b border-stone-100 text-sm text-stone-600" x-text="adminUsers.length + ' users'"></div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-stone-50 text-xs uppercase tracking-wider text-stone-500">
+                <tr><th class="px-4 py-3">Email</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Verified</th><th class="px-4 py-3">Created</th><th class="px-4 py-3">Last modified</th></tr>
+              </thead>
+              <tbody class="divide-y divide-stone-100">
+                <template x-for="account in adminUsers" :key="account.email">
+                  <tr><td class="px-4 py-3 font-medium" x-text="account.email"></td><td class="px-4 py-3" x-text="account.status + (account.enabled ? '' : ' · disabled')"></td><td class="px-4 py-3" x-text="account.email_verified ? 'Yes' : 'No'"></td><td class="px-4 py-3 text-stone-500" x-text="formatTimestamp(account.created_at)"></td><td class="px-4 py-3 text-stone-500" x-text="formatTimestamp(account.last_modified_at)"></td></tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
     </div>
   </div>
 
@@ -564,6 +598,8 @@
         isAdmin: false,
         activeTab: 'search',
         adminSteps: [],
+        adminUsers: [],
+        usersLoading: false,
         adminAlert: '',
         runningStep: null,
         coursesLoading: false,
@@ -662,6 +698,7 @@
           this.isAdmin = false;
           this.activeTab = 'search';
           this.adminSteps = [];
+          this.adminUsers = [];
           this.adminCourses = [];
           this.adminMetrics = { total: 0, teeitup: 0, other: 0, unknown: 0, searchable: 0, last_sweep: null };
           this.results = [];
@@ -725,6 +762,18 @@
             console.warn('Failed loading admin courses', e);
           } finally {
             this.coursesLoading = false;
+          }
+        },
+
+        async loadAdminUsers() {
+          this.usersLoading = true;
+          try {
+            const resp = await fetch('/admin/users', { headers: { 'authorization': 'Bearer ' + this.token } });
+            if (resp.ok) this.adminUsers = (await resp.json()).users || [];
+          } catch (e) {
+            console.warn('Failed loading admin users', e);
+          } finally {
+            this.usersLoading = false;
           }
         },
 
