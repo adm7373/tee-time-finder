@@ -217,6 +217,13 @@ resource "aws_apigatewayv2_route" "public_auth_token" {
   authorization_type = "NONE"
 }
 
+resource "aws_apigatewayv2_route" "public_auth_login" {
+  api_id             = aws_apigatewayv2_api.http.id
+  route_key          = "POST /auth/login"
+  target             = "integrations/${aws_apigatewayv2_integration.lambda.id}"
+  authorization_type = "NONE"
+}
+
 resource "aws_apigatewayv2_route" "public_auth_signup" {
   api_id             = aws_apigatewayv2_api.http.id
   route_key          = "POST /auth/signup"
