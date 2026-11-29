@@ -40,6 +40,11 @@ class ConfirmationRequest(BaseModel):
     code: str = Field(max_length=64)
 
 
+class LoginRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=1, max_length=256)
+
+
 def _cognito_client():
     return boto3.client("cognito-idp", region_name=settings.cognito_region)
 
@@ -126,6 +131,46 @@ def resend_confirmation(payload: ConfirmationRequest) -> dict[str, str]:
     return {
         "message": "A new verification code was sent. Check your spam or junk folder if needed."
     }
+
+
+@app.post("/auth/login")
+def login(payload: LoginRequest) -> dict[str, object]:
+    """Authenticate through Cognito while keeping the login UI in this app."""
+    if not settings.cognito_app_client_id:
+        raise HTTPException(
+            status_code=503, detail="Cognito authentication is not configured"
+        )
+    try:
+        response = _cognito_client().initiate_auth(
+            ClientId=settings.cognito_app_client_id,
+            AuthFlow="USER_PASSWORD_AUTH",
+            AuthParameters={
+                "USERNAME": payload.email.strip(),
+                "PASSWORD": payload.password,
+            },
+        )
+    except ClientError as error:
+        code = error.response.get("Error", {}).get("Code")
+        messages = {
+            "NotAuthorizedException": "Email or password is incorrect.",
+            "UserNotConfirmedException": "Verify your email before signing in.",
+            "UserNotFoundException": "Email or password is incorrect.",
+            "PasswordResetRequiredException": "Password reset is required before signing in.",
+            "TooManyRequestsException": "Too many attempts. Please wait and try again.",
+        }
+        raise HTTPException(
+            status_code=(
+                401
+                if code in {"NotAuthorizedException", "UserNotFoundException"}
+                else 400
+            ),
+            detail=messages.get(code, "Sign-in failed. Please try again."),
+        )
+    if "AuthenticationResult" not in response:
+        raise HTTPException(
+            status_code=400, detail="Additional sign-in steps are required."
+        )
+    return response["AuthenticationResult"]
 
 
 @app.post("/auth/token")

@@ -17,7 +17,7 @@ class Settings(BaseSettings):
 
     #: Public URL the app is served from, e.g. the HTTP API endpoint.
     base_url: str = ""
-    #: Cognito hosted-UI domain, e.g.
+    #: Cognito domain, retained for token endpoint compatibility, e.g.
     #: https://tee-time-finder-123456789012.auth.us-east-1.amazoncognito.com
     cognito_domain_url: str = ""
     #: OAuth callback registered on the app client. It must match one of the app

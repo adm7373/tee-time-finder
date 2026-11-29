@@ -29,7 +29,7 @@
             @click="login()" 
             class="inline-flex items-center gap-2 bg-emerald-800 hover:bg-emerald-900 text-white font-medium text-sm px-4 py-2 rounded-lg shadow-sm transition"
           >
-            <span>Sign in with Cognito</span>
+            <span>Sign in</span>
           </button>
         </template>
         <template x-if="token">
@@ -67,11 +67,22 @@
         @click="login()" 
         class="bg-emerald-800 hover:bg-emerald-900 text-white font-medium px-6 py-2.5 rounded-lg shadow transition"
       >
-        Sign in with Cognito
+        Sign in
       </button>
       <button @click="signupStep = 'form'; errorMessage = ''" class="ml-2 text-emerald-800 hover:text-emerald-950 font-medium text-sm">
         Create an account
       </button>
+    </div>
+
+    <div x-show="loginStep" x-cloak class="max-w-md mx-auto mb-8 bg-white rounded-xl border border-stone-200 shadow-sm p-6">
+      <h2 class="text-xl font-semibold text-stone-800 mb-2">Sign in</h2>
+      <p class="text-stone-500 text-sm mb-5">Use your Tee Time Finder account.</p>
+      <form @submit.prevent="loginRequest()" class="space-y-4">
+        <input x-model.trim="loginEmail" type="email" required autocomplete="email" placeholder="Email address" class="w-full rounded-lg border border-stone-300 px-3 py-2">
+        <input x-model="loginPassword" type="password" required autocomplete="current-password" placeholder="Password" class="w-full rounded-lg border border-stone-300 px-3 py-2">
+        <button :disabled="isLoadingAuth" class="w-full bg-emerald-800 hover:bg-emerald-900 disabled:opacity-50 text-white font-medium px-4 py-2.5 rounded-lg">Sign in</button>
+      </form>
+      <button @click="loginStep = null" class="mt-4 text-stone-500 text-sm">Cancel</button>
     </div>
 
     <div x-show="signupStep" x-cloak class="max-w-md mx-auto mb-8 bg-white rounded-xl border border-stone-200 shadow-sm p-6">
@@ -589,7 +600,9 @@
     function teeTimeApp() {
       return {
         token: sessionStorage.getItem('access_token') || null,
-        loginUrl: null,
+        loginStep: null,
+        loginEmail: '',
+        loginPassword: '',
         signupStep: null,
         signupEmail: '',
         signupPassword: '',
@@ -630,21 +643,12 @@
             const configResp = await fetch('/config');
             if (configResp.ok) {
               const auth = await configResp.json();
-              this.loginUrl = auth.cognito_login_url;
               if (auth.default_date && !this.form.date) {
                 this.form.date = auth.default_date;
               }
               if (auth.default_search_zip) {
                 this.form.zip_code = auth.default_search_zip;
               }
-            }
-
-            // Check if returning from Cognito redirect with code
-            const code = new URLSearchParams(window.location.search).get('code');
-            if (code) {
-              this.isLoadingAuth = true;
-              window.history.replaceState({}, '', window.location.pathname);
-              await this.exchangeCode(code);
             }
 
             // If we have a token, check admin status
@@ -660,10 +664,27 @@
         },
 
         login() {
-          if (this.loginUrl) {
-            window.location.href = this.loginUrl;
-          } else {
-            this.errorMessage = 'Sign-in is not configured on this environment.';
+          this.loginStep = 'form';
+          this.signupStep = null;
+          this.errorMessage = '';
+        },
+
+        async loginRequest() {
+          this.errorMessage = '';
+          this.isLoadingAuth = true;
+          try {
+            const response = await fetch('/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: this.loginEmail, password: this.loginPassword }) });
+            const data = await response.json();
+            if (!response.ok || !data.AccessToken) throw new Error(data.detail || 'Sign-in failed.');
+            this.token = data.AccessToken;
+            sessionStorage.setItem('access_token', this.token);
+            this.loginStep = null;
+            this.loginPassword = '';
+            await this.checkAdminStatus();
+          } catch (error) {
+            this.errorMessage = error.message;
+          } finally {
+            this.isLoadingAuth = false;
           }
         },
 

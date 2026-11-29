@@ -40,7 +40,7 @@ Adding a provider now means one `BookingEngineProvider` subclass plus a registry
 
 ## Authentication
 
-The page at `GET /` is inline HTML in `app/main.py`. It reads `GET /config` for the default date and the Cognito hosted-UI URL, then posts the authorization code to `POST /auth/token`. The redirect URI comes from `Settings` (`app/config.py`): an explicit `COGNITO_REDIRECT_URI`, or `{base_url}/`. Cognito binds the code to that URI, and Terraform uses the same value for the app client's callback (`infra/lambda.tf`).
+The page at `GET /` is inline HTML in `app/main.py`. It owns the sign-in form and posts credentials to `POST /auth/login`, which calls Cognito's `InitiateAuth` API using the app client's `USER_PASSWORD_AUTH` flow. Cognito still owns the user pool, password policy, email verification, and token issuance; the browser stores only the returned access token in session storage. Sign-up and email confirmation use the corresponding Cognito APIs through the app's `/auth/*` routes.
 
 API Gateway routes:
 
