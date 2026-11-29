@@ -189,6 +189,47 @@ def test_cognito_error_is_passed_through(client, monkeypatch):
     assert detail["error_description"] == "Invalid grant provided"
 
 
+def test_signup_does_not_disclose_existing_accounts(client, monkeypatch):
+    from botocore.exceptions import ClientError
+
+    class FakeCognito:
+        def sign_up(self, **kwargs):
+            raise ClientError(
+                {"Error": {"Code": "UsernameExistsException"}}, "SignUp"
+            )
+
+    monkeypatch.setattr(main_module, "_cognito_client", lambda: FakeCognito())
+    response = client(_settings()).post(
+        "/auth/signup", json={"email": "person@example.com", "password": "Password!12345"}
+    )
+
+    assert response.status_code == 400
+    assert "already exists" not in response.json()["detail"]
+
+
+def test_confirm_and_resend_use_cognito_api(client, monkeypatch):
+    calls = []
+
+    class FakeCognito:
+        def confirm_sign_up(self, **kwargs):
+            calls.append(("confirm", kwargs))
+
+        def resend_confirmation_code(self, **kwargs):
+            calls.append(("resend", kwargs))
+
+    monkeypatch.setattr(main_module, "_cognito_client", lambda: FakeCognito())
+    test_client = client(_settings())
+
+    assert test_client.post(
+        "/auth/confirm", json={"email": "person@example.com", "code": "123456"}
+    ).status_code == 200
+    assert test_client.post(
+        "/auth/resend", json={"email": "person@example.com", "code": ""}
+    ).status_code == 200
+    assert calls[0][1]["ConfirmationCode"] == "123456"
+    assert calls[1][1]["Username"] == "person@example.com"
+
+
 # --- public surface -----------------------------------------------------------
 
 

@@ -69,6 +69,27 @@
       >
         Sign in with Cognito
       </button>
+      <button @click="signupStep = 'form'; errorMessage = ''" class="ml-2 text-emerald-800 hover:text-emerald-950 font-medium text-sm">
+        Create an account
+      </button>
+    </div>
+
+    <div x-show="signupStep" x-cloak class="max-w-md mx-auto mb-8 bg-white rounded-xl border border-stone-200 shadow-sm p-6">
+      <h2 class="text-xl font-semibold text-stone-800 mb-2" x-text="signupStep === 'confirm' ? 'Check your email' : 'Create an account'"></h2>
+      <p class="text-stone-500 text-sm mb-5" x-show="signupStep === 'confirm'">
+        We sent a verification code to <span class="font-medium" x-text="signupEmail"></span>. Check your spam or junk folder if you don’t see it.
+      </p>
+      <form x-show="signupStep === 'form'" @submit.prevent="signup()" class="space-y-4">
+        <input x-model.trim="signupEmail" type="email" required autocomplete="email" placeholder="Email address" class="w-full rounded-lg border border-stone-300 px-3 py-2">
+        <input x-model="signupPassword" type="password" required minlength="12" maxlength="256" autocomplete="new-password" placeholder="Password (12+ characters, upper/lowercase, number, symbol)" class="w-full rounded-lg border border-stone-300 px-3 py-2">
+        <button class="w-full bg-emerald-800 hover:bg-emerald-900 text-white font-medium px-4 py-2.5 rounded-lg">Create account</button>
+      </form>
+      <form x-show="signupStep === 'confirm'" @submit.prevent="confirmSignup()" class="space-y-4">
+        <input x-model.trim="signupCode" inputmode="numeric" required autocomplete="one-time-code" placeholder="Verification code" class="w-full rounded-lg border border-stone-300 px-3 py-2">
+        <button class="w-full bg-emerald-800 hover:bg-emerald-900 text-white font-medium px-4 py-2.5 rounded-lg">Verify email</button>
+        <button type="button" @click="resendCode()" class="w-full text-emerald-800 text-sm">Resend code</button>
+      </form>
+      <button @click="signupStep = null" class="mt-4 text-stone-500 text-sm">Cancel</button>
     </div>
 
     <!-- Loading Auth State -->
@@ -535,6 +556,10 @@
       return {
         token: sessionStorage.getItem('access_token') || null,
         loginUrl: null,
+        signupStep: null,
+        signupEmail: '',
+        signupPassword: '',
+        signupCode: '',
         isLoadingAuth: false,
         isAdmin: false,
         activeTab: 'search',
@@ -603,6 +628,32 @@
             window.location.href = this.loginUrl;
           } else {
             this.errorMessage = 'Sign-in is not configured on this environment.';
+          }
+        },
+
+        async signup() {
+          await this.signupRequest('/auth/signup', { email: this.signupEmail, password: this.signupPassword }, 'confirm');
+        },
+
+        async confirmSignup() {
+          await this.signupRequest('/auth/confirm', { email: this.signupEmail, code: this.signupCode }, null);
+          this.errorMessage = 'Email verified. You can now sign in.';
+        },
+
+        async resendCode() {
+          await this.signupRequest('/auth/resend', { email: this.signupEmail, code: '' }, 'confirm');
+        },
+
+        async signupRequest(path, body, nextStep) {
+          this.errorMessage = '';
+          try {
+            const response = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.detail || 'Signup failed.');
+            this.signupStep = nextStep;
+            if (nextStep === 'confirm') this.signupPassword = '';
+          } catch (error) {
+            this.errorMessage = error.message;
           }
         },
 

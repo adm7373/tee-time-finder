@@ -4,10 +4,13 @@ from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from urllib.parse import urlencode
 from urllib.request import HTTPError, Request, urlopen
 import json
+
+import boto3
+from botocore.exceptions import ClientError
 
 from .admin import STEPS, is_admin, require_admin, trigger
 from .auth import require_user
@@ -26,6 +29,36 @@ from mangum import Mangum
 settings = get_settings()
 app = FastAPI(title="Tee Time Finder", version="0.1.0")
 
+
+class SignupRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=12, max_length=256)
+
+
+class ConfirmationRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    code: str = Field(max_length=64)
+
+
+def _cognito_client():
+    return boto3.client("cognito-idp", region_name=settings.cognito_region)
+
+
+def _cognito_error(error: ClientError) -> HTTPException:
+    code = error.response.get("Error", {}).get("Code")
+    messages = {
+        # Do not disclose whether an email is registered.
+        "UsernameExistsException": "If the address can be used, we sent a verification code. Check your email or try signing in.",
+        "CodeMismatchException": "That verification code is incorrect.",
+        "ExpiredCodeException": "That verification code has expired. Request a new code.",
+        "LimitExceededException": "Too many attempts. Please wait and try again.",
+        "TooManyRequestsException": "Too many attempts. Please wait and try again.",
+        "InvalidPasswordException": "Password does not meet the requirements.",
+        "InvalidParameterException": "Enter a valid email, password, and verification code.",
+    }
+    return HTTPException(status_code=400, detail=messages.get(code, "Signup failed. Please try again."))
+
+
 _INDEX_HTML_PATH = Path(__file__).parent / "static" / "index.html"
 
 # One store and one geocoder per process: the store memoises coordinates it has
@@ -38,6 +71,51 @@ _geocoder = lru_cache(maxsize=1)(lambda: Geocoder(settings.nominatim_user_agent)
 @app.get("/", response_class=HTMLResponse)
 def page() -> str:
     return _INDEX_HTML_PATH.read_text(encoding="utf-8")
+
+
+@app.post("/auth/signup")
+def signup(payload: SignupRequest) -> dict[str, str]:
+    if not settings.cognito_user_pool_id or not settings.cognito_app_client_id:
+        raise HTTPException(status_code=503, detail="Cognito authentication is not configured")
+    try:
+        _cognito_client().sign_up(
+            ClientId=settings.cognito_app_client_id,
+            Username=payload.email.strip(),
+            Password=payload.password,
+            UserAttributes=[{"Name": "email", "Value": payload.email.strip()}],
+        )
+    except ClientError as error:
+        raise _cognito_error(error)
+    return {"message": "Check your email for a verification code."}
+
+
+@app.post("/auth/confirm")
+def confirm_signup(payload: ConfirmationRequest) -> dict[str, str]:
+    if not settings.cognito_app_client_id:
+        raise HTTPException(status_code=503, detail="Cognito authentication is not configured")
+    try:
+        _cognito_client().confirm_sign_up(
+            ClientId=settings.cognito_app_client_id,
+            Username=payload.email.strip(),
+            ConfirmationCode=payload.code.strip(),
+        )
+    except ClientError as error:
+        raise _cognito_error(error)
+    return {"message": "Email verified. You can now sign in."}
+
+
+@app.post("/auth/resend")
+def resend_confirmation(payload: ConfirmationRequest) -> dict[str, str]:
+    if not settings.cognito_app_client_id:
+        raise HTTPException(status_code=503, detail="Cognito authentication is not configured")
+    try:
+        _cognito_client().resend_confirmation_code(
+            ClientId=settings.cognito_app_client_id,
+            Username=payload.email.strip(),
+        )
+    except ClientError as error:
+        raise _cognito_error(error)
+    return {"message": "A new verification code was sent. Check your spam or junk folder if needed."}
 
 
 @app.post("/auth/token")
