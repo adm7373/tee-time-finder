@@ -4,6 +4,17 @@ resource "aws_cognito_user_pool" "main" {
   username_attributes      = ["email"]
   auto_verified_attributes = ["email"]
 
+  verification_message_template {
+    default_email_option = "CONFIRM_WITH_CODE"
+    email_subject        = "Tee Time Finder verification code"
+    email_message        = <<-EOT
+      Your Tee Time Finder verification code is {####}.
+
+      This message is sent from no-reply@verificationemail.com. If you don't see it
+      in your inbox, please check your spam or junk folder.
+    EOT
+  }
+
   password_policy {
     minimum_length                   = 12
     require_lowercase                = true
