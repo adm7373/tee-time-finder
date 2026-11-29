@@ -66,6 +66,49 @@
       ]
     },
     {
+      "Sid": "ProjectIamLifecycle",
+      "Effect": "Allow",
+      "Action": "iam:*",
+      "Resource": [
+        "arn:aws:iam::550968370453:role/tee-time-finder-*",
+        "arn:aws:iam::550968370453:policy/tee-time-finder-*",
+        "arn:aws:iam::550968370453:oidc-provider/token.actions.githubusercontent.com"
+      ]
+    },
+    {
+      "Sid": "RegionalInfrastructureLifecycle",
+      "Effect": "Allow",
+      "Action": [
+        "apigateway:*",
+        "cognito-idp:*",
+        "dynamodb:*",
+        "events:*",
+        "lambda:*",
+        "wafv2:*"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-1"
+        }
+      }
+    },
+    {
+      "Sid": "BudgetLifecycle",
+      "Effect": "Allow",
+      "Action": "budgets:*",
+      "Resource": "*"
+    },
+    {
+      "Sid": "TerraformStateLifecycle",
+      "Effect": "Allow",
+      "Action": "s3:*",
+      "Resource": [
+        "arn:aws:s3:::tee-time-finder-terraform-state-550968370453",
+        "arn:aws:s3:::tee-time-finder-terraform-state-550968370453/*"
+      ]
+    },
+    {
       "Sid": "LambdaAndApiGateway",
       "Effect": "Allow",
       "Action": [
