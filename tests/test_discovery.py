@@ -252,6 +252,9 @@ def test_golfnow_booking_link_is_named(monkeypatch):
         # A clubhouse portal is not an engine: recording it as one would claim
         # an adapter could unlock a members-only club.
         ("thecapeclubofsharon.clubhouseonline-e3.net", "members-only"),
+        ("wampatuck.membersfirst.com", "members-only"),
+        ("bluehill.northstarclub.com", "members-only"),
+        ("cohasset.clubessential.com", "members-only"),
     ],
 )
 def test_other_engine_hosts_are_named(host, verdict):
