@@ -541,12 +541,13 @@
                     <td class="py-3 px-3 font-mono text-[10px] text-stone-500 whitespace-nowrap">
                       <span x-text="course.lat && course.lon ? Number(course.lat).toFixed(4) + ', ' + Number(course.lon).toFixed(4) : '—'"></span>
                     </td>
-                    <td class="py-3 px-4 text-right whitespace-nowrap">
+                    <td class="py-3 px-4 text-right">
+                      <div class="flex flex-wrap justify-end gap-x-3 gap-y-1">
                       <button
                         type="button"
                         @click="setHidden(course.pk, course.name, !course.hidden)"
                         :disabled="hidingSlug === course.pk"
-                        class="text-stone-600 hover:text-stone-900 font-semibold text-xs transition disabled:opacity-50 mr-3"
+                        class="text-stone-600 hover:text-stone-900 font-semibold text-xs transition disabled:opacity-50"
                         :title="course.hidden ? 'Include Course in Search' : 'Exclude Course from Search'"
                       >
                         <span x-text="hidingSlug === course.pk ? '...' : (course.hidden ? 'Include' : 'Exclude')"></span>
@@ -560,6 +561,7 @@
                       >
                         <span x-text="deletingSlug === course.pk ? '...' : 'Delete'"></span>
                       </button>
+                      </div>
                     </td>
                   </tr>
                 </template>
