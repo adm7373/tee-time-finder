@@ -173,7 +173,7 @@ class CourseStore:
         except Exception as error:
             logger.warning("course write failed for %s: %s", item.get("pk"), error)
 
-    def scan(self) -> list[dict]:
+    def scan(self, consistent_read: bool = False) -> list[dict]:
         """Every course row, or none if the table is missing or unhappy."""
         if self._table is None:
             return []
@@ -181,6 +181,8 @@ class CourseStore:
         start_key = None
         while True:
             kwargs: dict = {}
+            if consistent_read:
+                kwargs["ConsistentRead"] = True
             if start_key:
                 kwargs["ExclusiveStartKey"] = start_key
             try:

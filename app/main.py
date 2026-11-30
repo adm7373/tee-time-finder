@@ -257,7 +257,9 @@ def list_courses(user: dict = Depends(require_admin)) -> dict[str, object]:
     app should be searching or classifying.
     """
     store = _course_store()
-    rows = [r for r in store.scan() if r.get("pk", "").startswith("course#")]
+    rows = [
+        r for r in store.scan(consistent_read=True) if r.get("pk", "").startswith("course#")
+    ]
 
     by_provider: dict[str, int] = {}
     searchable_count = 0

@@ -28,7 +28,7 @@ test('admin course inventory keeps its actions inside the card', async ({ page }
   await page.getByRole('button', { name: 'Exclude' }).waitFor();
 
   const card = page.getByText('Course Inventory').locator('xpath=../../..');
-  const actions = page.getByRole('button', { name: 'Delete' });
+  const actions = page.getByRole('button', { name: 'Exclude' });
   const cardBox = await card.boundingBox();
   const actionsBox = await actions.boundingBox();
   expect(actionsBox.x + actionsBox.width).toBeLessThanOrEqual(cardBox.x + cardBox.width);

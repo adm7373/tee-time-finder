@@ -551,15 +551,6 @@
                       >
                         <span x-text="hidingSlug === course.pk ? '...' : (course.hidden ? 'Include' : 'Exclude')"></span>
                       </button>
-                      <button 
-                        type="button"
-                        @click="deleteCourse(course.pk, course.name)" 
-                        :disabled="deletingSlug === course.pk"
-                        class="text-red-600 hover:text-red-800 font-semibold text-xs transition disabled:opacity-50"
-                        title="Delete Course"
-                      >
-                        <span x-text="deletingSlug === course.pk ? '...' : 'Delete'"></span>
-                      </button>
                     </td>
                   </tr>
                 </template>
@@ -629,7 +620,6 @@
         adminMetrics: { total: 0, teeitup: 0, other: 0, unknown: 0, searchable: 0, last_sweep: null },
         courseSearch: '',
         courseProviderFilter: 'all',
-        deletingSlug: null,
         hidingSlug: null,
         errorMessage: '',
         isSearching: false,
@@ -810,34 +800,11 @@
           }
         },
 
-        async deleteCourse(slug, name) {
-          if (!confirm(`Are you sure you want to delete ${name}?`)) return;
-          this.deletingSlug = slug;
-          try {
-            const resp = await fetch('/admin/courses/' + encodeURIComponent(slug), {
-              method: 'DELETE',
-              headers: { 'authorization': 'Bearer ' + this.token }
-            });
-            if (resp.ok) {
-              this.adminAlert = `Deleted ${name} from database.`;
-              await this.loadAdminCourses();
-            } else {
-              const data = await resp.json().catch(() => ({}));
-              this.adminAlert = 'Failed to delete course: ' + (data.detail || resp.status);
-            }
-          } catch (e) {
-            this.adminAlert = 'Error deleting course: ' + e.message;
-          } finally {
-            this.deletingSlug = null;
-          }
-        },
-
         async setHidden(slug, name, hidden) {
-          const question = hidden
-            ? `Exclude ${name} from search? It will leave search, discovery and the fingerprint queue.`
-            : `Include ${name} in search again? It becomes searchable and fingerprintable again.`;
-          if (!confirm(question)) return;
           this.hidingSlug = slug;
+          this.adminAlert = hidden
+            ? `Excluding ${name} from search...`
+            : `Including ${name} in search...`;
           try {
             const resp = await fetch(
               '/admin/courses/' + encodeURIComponent(slug),
@@ -851,8 +818,16 @@
               }
             );
             if (resp.ok) {
+              const course = this.adminCourses.find(item => item.pk === slug);
+              if (course) {
+                course.hidden = hidden;
+                course.searchable = false;
+                course.searchable_reason = hidden ? 'hidden' : 'not classified';
+              }
+              if (hidden && this.adminMetrics.searchable > 0) {
+                this.adminMetrics.searchable -= 1;
+              }
               this.adminAlert = hidden ? `Excluded ${name} from search.` : `Included ${name} in search.`;
-              await this.loadAdminCourses();
             } else {
               const data = await resp.json().catch(() => ({}));
               this.adminAlert = 'Failed to update course: ' + (data.detail || resp.status);
