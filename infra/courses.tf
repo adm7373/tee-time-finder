@@ -21,6 +21,7 @@ data "aws_iam_policy_document" "lambda_courses" {
       "dynamodb:PutItem",
       "dynamodb:Query",
       "dynamodb:Scan",
+      "dynamodb:UpdateItem",
     ]
     resources = [aws_dynamodb_table.courses.arn]
   }
