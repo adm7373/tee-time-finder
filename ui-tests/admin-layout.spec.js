@@ -18,6 +18,12 @@ test('admin course inventory keeps its actions inside the card', async ({ page }
       lat: '42.2567',
       lon: '-71.0240',
       hidden: false,
+    }, {
+      pk: 'course#private-country-club',
+      name: 'Private Country Club',
+      provider: 'unknown',
+      searchable: false,
+      hidden: true,
     }],
   } }));
 
@@ -26,6 +32,7 @@ test('admin course inventory keeps its actions inside the card', async ({ page }
   await page.getByRole('button', { name: /Admin Console/ }).click();
   await page.getByText('Course Inventory').waitFor();
   await page.getByRole('button', { name: 'Exclude' }).waitFor();
+  await expect(page.getByText('Excluded from search')).toBeVisible();
 
   const card = page.getByText('Course Inventory').locator('xpath=../../..');
   const actions = page.getByRole('button', { name: 'Exclude' });

@@ -494,7 +494,7 @@
               </thead>
               <tbody class="divide-y divide-stone-100">
                 <template x-for="course in filteredCourses()" :key="course.pk">
-                  <tr class="hover:bg-stone-50 transition" :class="course.hidden ? 'opacity-60' : ''">
+                  <tr class="hover:bg-stone-50 transition" :class="course.hidden ? 'bg-amber-50 opacity-70' : ''">
                     <td class="py-3 px-4 font-medium text-stone-900">
                       <div x-text="course.name"></div>
                       <div class="text-[10px] text-stone-400 font-mono mt-0.5" x-text="course.pk"></div>
@@ -521,9 +521,9 @@
                       ></span>
                       <span
                         x-show="course.hidden"
-                        class="px-2 py-0.5 rounded-full text-[10px] font-semibold border inline-block bg-stone-200 text-stone-600 border-stone-400"
+                        class="px-2 py-0.5 rounded-full text-[10px] font-semibold border inline-block bg-amber-100 text-amber-900 border-amber-400"
                         title="Excluded from search, discovery and fingerprinting"
-                      >Excluded</span>
+                      >Excluded from search</span>
                       <div
                         x-show="!course.hidden"
                         class="text-[10px] text-stone-400 mt-0.5 max-w-[150px] truncate"
