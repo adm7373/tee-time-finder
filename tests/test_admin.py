@@ -177,7 +177,7 @@ class _InMemoryCourseStore:
     def __init__(self, items=None):
         self._items = {item["pk"]: dict(item) for item in (items or [])}
 
-    def scan(self):
+    def scan(self, **kwargs):
         return list(self._items.values())
 
     def meta(self, key):
