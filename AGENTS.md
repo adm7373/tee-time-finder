@@ -16,10 +16,10 @@ setup.
 - Never push directly to `main`. Work on a feature branch, push it, and open a
   pull request. Treat GitHub branch protection as the final enforcement layer;
   do not bypass it with administrative or force pushes.
-- Use a new branch name for each pull request, and make the name indicate the
-  intent of the change (for example, `codex/custom-cognito-login` or
-  `codex/fix-course-discovery-retry`). Do not reuse a previous PR's branch
-  name.
+- For every pull request, start from the latest `main` and create a fresh
+  branch with a unique, intent-revealing name (for example,
+  `codex/custom-cognito-login` or `codex/fix-course-discovery-retry`). Do not
+  reuse a previous PR's branch name.
 - Search reaches a course through an engine adapter: a course is a row in
   `tee-time-finder-courses`, not a subclass. To make a newly discovered course
   searchable, follow `docs/provider-adapters.md`.
