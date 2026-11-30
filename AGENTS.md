@@ -20,6 +20,9 @@ setup.
   branch with a unique, intent-revealing name (for example,
   `codex/custom-cognito-login` or `codex/fix-course-discovery-retry`). Do not
   reuse a previous PR's branch name.
+- Before pushing commits, check whether the branch's pull request is already
+  merged or closed. Never push new work to a merged PR branch; start a fresh
+  branch from the latest `main` and open a new pull request instead.
 - Search reaches a course through an engine adapter: a course is a row in
   `tee-time-finder-courses`, not a subclass. To make a newly discovered course
   searchable, follow `docs/provider-adapters.md`.
