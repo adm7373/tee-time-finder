@@ -444,7 +444,7 @@
             <div>
               <h3 class="text-sm font-bold text-stone-900">Course Inventory</h3>
               <p class="text-xs text-stone-500 mt-0.5">
-                Showing <span class="font-semibold" x-text="filteredCourses().length"></span> of <span class="font-semibold" x-text="adminCourses.length"></span> rows
+                Showing <span class="font-semibold" x-text="filteredCourses().length"></span> of <span class="font-semibold" x-text="visibleAdminCourses().length"></span> rows
                 <span class="text-stone-400" x-text="' · ' + (adminMetrics.searchable || 0) + ' searchable'"></span>
               </p>
             </div>
@@ -864,7 +864,7 @@
         },
 
         filteredCourses() {
-          let list = [...this.adminCourses];
+          let list = this.visibleAdminCourses();
           if (this.courseSearch) {
             const q = this.courseSearch.toLowerCase();
             list = list.filter(c => 
@@ -884,6 +884,12 @@
             }
           }
           return list;
+        },
+
+        visibleAdminCourses() {
+          // A members-only verdict is terminal: keep it in the API response
+          // for auditability, but do not surface it in the normal inventory.
+          return this.adminCourses.filter(c => c.provider !== 'members-only');
         },
 
         async searchTeeTimes() {
