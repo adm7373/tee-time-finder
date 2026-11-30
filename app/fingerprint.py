@@ -357,7 +357,12 @@ def fingerprint(course: dict) -> Fingerprint:
             result.evidence = f"website {start} redirects to TeeItUp engine"
             return result
         lowered = body.lower()
-        if any(marker in lowered for marker in TEEITUP_WIDGET_MARKERS):
+        booking_links = _booking_links(body, final)
+        has_teeitup_booking_link = any(_is_teeitup_host(link) for link in booking_links)
+        if (
+            any(marker in lowered for marker in TEEITUP_WIDGET_MARKERS)
+            and not has_teeitup_booking_link
+        ):
             alias = _find_teeitup_alias_in_body(body)
             facility_id = _teeitup_facility_id(body)
             if not alias and course.get("name"):
@@ -389,7 +394,7 @@ def fingerprint(course: dict) -> Fingerprint:
 
         # Follow the site's own booking links one hop: that is usually where
         # the provider — TeeItUp engine, GolfNow, or something else — lives.
-        for link in _booking_links(body, final)[:4]:
+        for link in booking_links[:4]:
             step = visit(link)
             if step is None:
                 continue
