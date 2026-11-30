@@ -758,7 +758,10 @@
               this.isAdmin = Boolean(data.admin);
               this.adminSteps = data.steps || [];
               if (this.isAdmin) {
-                await this.loadAdminCourses();
+                await Promise.all([
+                  this.loadAdminCourses(),
+                  this.loadAdminUsers(),
+                ]);
               }
             } else if (resp.status === 401) {
               this.logout();
