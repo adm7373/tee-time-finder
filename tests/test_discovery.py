@@ -225,6 +225,73 @@ def test_teeitup_redirect_is_detected(monkeypatch):
     assert verdict.facility_id == "9999"
 
 
+def test_teeitup_com_booking_pages_are_detected(monkeypatch):
+    monkeypatch.setattr(
+        fp,
+        "_fetch",
+        lambda url: (
+            "https://leo-j-martin-memorial-golf-course.book.teeitup.com/",
+            '<html data-facility-id="12345"></html>',
+        ),
+    )
+    verdict = fp.fingerprint(_course(website="https://course.example"))
+    assert verdict.provider == "teeitup"
+    assert (
+        verdict.booking_domain == "leo-j-martin-memorial-golf-course.book.teeitup.com"
+    )
+    assert verdict.x_be_alias == "leo-j-martin-memorial-golf-course"
+    assert verdict.facility_id == "12345"
+
+
+def test_leo_j_martin_uses_the_dcr_booking_page_hint(monkeypatch):
+    dcr = (
+        '<a href="https://leo-j-martin-memorial-golf-course.book.teeitup.com/">'
+        "Book a tee time</a>"
+    )
+
+    def fetch(url):
+        if "statemadcrgolf.com" in url:
+            return url, dcr
+        if "book.teeitup.com" in url:
+            return url, '<html data-facility-id="12345"></html>'
+        return url, "<html>course information</html>"
+
+    monkeypatch.setattr(fp, "_fetch", fetch)
+    verdict = fp.fingerprint(
+        _course(
+            name="Leo Jerome Martin Memorial Golf Course",
+            website="https://www.mass.gov/locations/leo-j-martin-memorial-golf-course",
+        )
+    )
+    assert verdict.provider == "teeitup"
+    assert verdict.facility_id == "12345"
+    assert "statemadcrgolf.com" in verdict.evidence
+
+
+def test_olde_salem_uses_the_city_booking_page_hint(monkeypatch):
+    city = (
+        '<a href="https://www.chronogolf.com/club/olde-salem-greens-golf-course">'
+        "Book a tee time</a>"
+    )
+
+    def fetch(url):
+        if "salemma.gov" in url:
+            return url, city
+        if "chronogolf.com" in url:
+            return url, "Chronogolf tee sheet"
+        return url, "<html>course information</html>"
+
+    monkeypatch.setattr(fp, "_fetch", fetch)
+    verdict = fp.fingerprint(
+        _course(
+            name="Olde Salem Greens",
+            website="http://oldesalemgreens.com/",
+        )
+    )
+    assert verdict.provider == "chronogolf"
+    assert verdict.booking_link.endswith("/olde-salem-greens-golf-course")
+
+
 def test_embedded_widget_counts_as_teeitup(monkeypatch):
     monkeypatch.setattr(fp, "_fetch", lambda url: (url, "book now via TeeItUp widget"))
     monkeypatch.setattr(fp, "_teeitup_facility_id", lambda body: None)
