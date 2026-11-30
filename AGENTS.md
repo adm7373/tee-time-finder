@@ -31,3 +31,8 @@ setup.
   discovery to stop probing, and neither counts as an adapter gap.
 - To tell what a worker actually did, read its CloudWatch log group: it logs one
   line per run, per confirmed booking and per fingerprint verdict.
+- For live operations and troubleshooting, prefer connected MCP integrations for
+  AWS, GitHub, and Cloudflare when available. GitHub is currently connected;
+  AWS and Cloudflare connections must be configured in the Codex environment
+  before using them. Never add MCP tokens, credentials, or connection details
+  to this repository.
