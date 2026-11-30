@@ -470,8 +470,17 @@
           </div>
 
           <!-- Courses Table -->
-          <div class="w-full max-w-full overflow-x-auto">
-            <table class="min-w-[1100px] w-full text-left text-xs text-stone-600">
+          <div class="w-full max-w-full overflow-hidden">
+            <table class="table-fixed w-full text-left text-xs text-stone-600">
+              <colgroup>
+                <col class="w-[18%]">
+                <col class="w-[14%]">
+                <col class="w-[16%]">
+                <col class="w-[18%]">
+                <col class="w-[9%]">
+                <col class="w-[14%]">
+                <col class="w-[11%]">
+              </colgroup>
               <thead class="bg-stone-50 text-stone-700 uppercase font-semibold text-[11px] tracking-wider border-b border-stone-200">
                 <tr>
                   <th class="py-3 px-4">Course</th>
@@ -490,7 +499,7 @@
                       <div x-text="course.name"></div>
                       <div class="text-[10px] text-stone-400 font-mono mt-0.5" x-text="course.pk"></div>
                     </td>
-                    <td class="py-3 px-3 whitespace-nowrap">
+                    <td class="py-3 px-3 whitespace-nowrap overflow-hidden">
                       <span 
                         :class="{
                           'bg-emerald-100 text-emerald-800 border-emerald-300': course.provider === 'teeitup' || course.provider === 'teeitup-confirmed',
@@ -501,7 +510,7 @@
                         x-text="course.provider || 'unknown'"
                       ></span>
                     </td>
-                    <td class="py-3 px-3 whitespace-nowrap">
+                    <td class="py-3 px-3 whitespace-nowrap overflow-hidden">
                       <span
                         x-show="!course.hidden"
                         :class="course.searchable
@@ -522,7 +531,7 @@
                         x-text="course.searchable ? '' : (course.searchable_reason || '')"
                       ></div>
                     </td>
-                    <td class="py-3 px-3">
+                    <td class="py-3 px-3 overflow-hidden">
                       <div class="font-mono text-stone-800" x-text="course.facility_id || '—'"></div>
                       <div class="text-[10px] text-stone-400 truncate max-w-[150px]" x-text="course.x_be_alias || course.booking_domain || '—'"></div>
                     </td>
