@@ -34,7 +34,12 @@ from .teeitup_probe import facility_id_for, slug_candidates
 logger = logging.getLogger(__name__)
 
 #: A page that reached a booking engine, directly or through one hop.
+#:
+#: TeeItUp has used both domains for facility booking pages. The newer
+#: ``.com`` pages redirect to (or share the same API as) the older ``.golf``
+#: pages, so both are the same engine rather than two providers.
 TEEITUP_HOST_SUFFIX = ".book.teeitup.golf"
+TEEITUP_HOST_SUFFIXES = (TEEITUP_HOST_SUFFIX, ".book.teeitup.com")
 
 #: TeeItUp's booking widget, embedded by courses that keep their own site.
 #: "lightspeed" is deliberately absent: Lightspeed Golf is Chronogolf, so a
@@ -42,6 +47,7 @@ TEEITUP_HOST_SUFFIX = ".book.teeitup.golf"
 #: matching it here labelled two of them as TeeItUp.
 TEEITUP_WIDGET_MARKERS = (
     "book.teeitup.golf",
+    "book.teeitup.com",
     "teeitup",
 )
 
@@ -83,6 +89,19 @@ BOOKING_PATH_HINTS = (
     "/golf/tee-times",
     "/rates-and-tee-times",
 )
+
+# Some public courses put their booking link on an official municipal or
+# state page rather than on the website discovery found in OpenStreetMap. Keep
+# these as page hints, not provider-specific course adapters: the next fetch
+# still has to find a real engine marker before the course is classified.
+OFFICIAL_BOOKING_PAGE_HINTS = {
+    "https://www.mass.gov/locations/leo-j-martin-memorial-golf-course": (
+        "https://www.statemadcrgolf.com/",
+    ),
+    "http://oldesalemgreens.com": (
+        "https://www.salemma.gov/recreation/pages/public-golf-course",
+    ),
+}
 
 #: How many external pages a single course costs at most. Course sites are slow
 #: and redirect-happy; without a cap one bad site eats the Lambda's budget.
@@ -146,14 +165,21 @@ def _teeitup_facility_id(body: str) -> str | None:
 
 def _alias_from_teeitup_host_or_url(url_or_host: str) -> str:
     host = _host(url_or_host) if "://" in url_or_host else url_or_host.lower()
-    if TEEITUP_HOST_SUFFIX in host:
-        subdomain = host.split(TEEITUP_HOST_SUFFIX)[0]
-        return subdomain.split(".")[-1]
+    for suffix in TEEITUP_HOST_SUFFIXES:
+        if host.endswith(suffix):
+            subdomain = host[: -len(suffix)]
+            return subdomain.split(".")[-1]
     return ""
 
 
+def _is_teeitup_host(url_or_host: str) -> bool:
+    """Return whether a URL or host is one of TeeItUp's booking domains."""
+    host = _host(url_or_host) if "://" in url_or_host else url_or_host.lower()
+    return any(host.endswith(suffix) for suffix in TEEITUP_HOST_SUFFIXES)
+
+
 def _find_teeitup_alias_in_body(body: str) -> str:
-    match = re.search(r'([a-z0-9-]+)\.book\.teeitup\.golf', body, re.I)
+    match = re.search(r"([a-z0-9-]+)\.book\.teeitup\.(?:golf|com)", body, re.I)
     if match:
         return match.group(1).lower()
     match = re.search(r'data-(?:be-)?alias=["\']([a-z0-9-]+)["\']', body, re.I)
@@ -239,7 +265,9 @@ def website_guesses(course: dict) -> list[str]:
     """
     guesses: list[str] = []
     if course.get("website"):
+        website = course["website"].rstrip("/")
         guesses.append(course["website"])
+        guesses.extend(OFFICIAL_BOOKING_PAGE_HINTS.get(website, ()))
     town = ""
     for part in (course.get("display_name") or "").split(","):
         part = part.strip()
@@ -291,8 +319,10 @@ def fingerprint(course: dict) -> Fingerprint:
         final, body = _fetch(f"https://{known_domain}/")
         result.checked_urls.append(f"https://{known_domain}/")
         facility_id = _teeitup_facility_id(body)
-        if TEEITUP_HOST_SUFFIX in _host(final) or facility_id:
-            alias = course.get("x_be_alias") or _alias_from_teeitup_host_or_url(known_domain)
+        if _is_teeitup_host(final) or facility_id:
+            alias = course.get("x_be_alias") or _alias_from_teeitup_host_or_url(
+                known_domain
+            )
             result.provider = "teeitup"
             result.booking_domain = known_domain
             result.x_be_alias = alias
@@ -315,7 +345,7 @@ def fingerprint(course: dict) -> Fingerprint:
         if first is None:
             continue
         final, body = first
-        if TEEITUP_HOST_SUFFIX in _host(final):
+        if _is_teeitup_host(final):
             alias = _alias_from_teeitup_host_or_url(_host(final))
             facility_id = _teeitup_facility_id(body) or (
                 facility_id_for(alias) if alias else ""
@@ -327,7 +357,12 @@ def fingerprint(course: dict) -> Fingerprint:
             result.evidence = f"website {start} redirects to TeeItUp engine"
             return result
         lowered = body.lower()
-        if any(marker in lowered for marker in TEEITUP_WIDGET_MARKERS):
+        booking_links = _booking_links(body, final)
+        has_teeitup_booking_link = any(_is_teeitup_host(link) for link in booking_links)
+        if (
+            any(marker in lowered for marker in TEEITUP_WIDGET_MARKERS)
+            and not has_teeitup_booking_link
+        ):
             alias = _find_teeitup_alias_in_body(body)
             facility_id = _teeitup_facility_id(body)
             if not alias and course.get("name"):
@@ -359,15 +394,15 @@ def fingerprint(course: dict) -> Fingerprint:
 
         # Follow the site's own booking links one hop: that is usually where
         # the provider — TeeItUp engine, GolfNow, or something else — lives.
-        for link in _booking_links(body, final)[:4]:
+        for link in booking_links[:4]:
             step = visit(link)
             if step is None:
                 continue
             link_final, link_body = step
-            if TEEITUP_HOST_SUFFIX in _host(link_final) or _teeitup_facility_id(
-                link_body
-            ):
-                alias = _alias_from_teeitup_host_or_url(_host(link_final)) or _find_teeitup_alias_in_body(link_body)
+            if _is_teeitup_host(link_final) or _teeitup_facility_id(link_body):
+                alias = _alias_from_teeitup_host_or_url(
+                    _host(link_final)
+                ) or _find_teeitup_alias_in_body(link_body)
                 facility_id = _teeitup_facility_id(link_body) or (
                     facility_id_for(alias) if alias else ""
                 )
@@ -396,10 +431,10 @@ def fingerprint(course: dict) -> Fingerprint:
             if step is None:
                 continue
             probe_final, probe_body = step
-            if TEEITUP_HOST_SUFFIX in _host(probe_final) or _teeitup_facility_id(
-                probe_body
-            ):
-                alias = _alias_from_teeitup_host_or_url(_host(probe_final)) or _find_teeitup_alias_in_body(probe_body)
+            if _is_teeitup_host(probe_final) or _teeitup_facility_id(probe_body):
+                alias = _alias_from_teeitup_host_or_url(
+                    _host(probe_final)
+                ) or _find_teeitup_alias_in_body(probe_body)
                 facility_id = _teeitup_facility_id(probe_body) or (
                     facility_id_for(alias) if alias else ""
                 )
