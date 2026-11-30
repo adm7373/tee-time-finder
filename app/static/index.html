@@ -513,8 +513,8 @@
                       <span
                         x-show="course.hidden"
                         class="px-2 py-0.5 rounded-full text-[10px] font-semibold border inline-block bg-stone-200 text-stone-600 border-stone-400"
-                        title="Hidden from search, discovery and fingerprinting"
-                      >Hidden</span>
+                        title="Excluded from search, discovery and fingerprinting"
+                      >Excluded</span>
                       <div
                         x-show="!course.hidden"
                         class="text-[10px] text-stone-400 mt-0.5 max-w-[150px] truncate"
@@ -538,9 +538,9 @@
                         @click="setHidden(course.pk, course.name, !course.hidden)"
                         :disabled="hidingSlug === course.pk"
                         class="text-stone-600 hover:text-stone-900 font-semibold text-xs transition disabled:opacity-50 mr-3"
-                        :title="course.hidden ? 'Unhide Course' : 'Hide Course'"
+                        :title="course.hidden ? 'Include Course in Search' : 'Exclude Course from Search'"
                       >
-                        <span x-text="hidingSlug === course.pk ? '...' : (course.hidden ? 'Unhide' : 'Hide')"></span>
+                        <span x-text="hidingSlug === course.pk ? '...' : (course.hidden ? 'Include' : 'Exclude')"></span>
                       </button>
                       <button 
                         type="button"
@@ -825,8 +825,8 @@
 
         async setHidden(slug, name, hidden) {
           const question = hidden
-            ? `Hide ${name}? It will leave search, discovery and the fingerprint queue.`
-            : `Unhide ${name}? It becomes searchable and fingerprintable again.`;
+            ? `Exclude ${name} from search? It will leave search, discovery and the fingerprint queue.`
+            : `Include ${name} in search again? It becomes searchable and fingerprintable again.`;
           if (!confirm(question)) return;
           this.hidingSlug = slug;
           try {
@@ -842,7 +842,7 @@
               }
             );
             if (resp.ok) {
-              this.adminAlert = hidden ? `Hid ${name}.` : `Unhid ${name}.`;
+              this.adminAlert = hidden ? `Excluded ${name} from search.` : `Included ${name} in search.`;
               await this.loadAdminCourses();
             } else {
               const data = await resp.json().catch(() => ({}));
