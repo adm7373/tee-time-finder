@@ -801,11 +801,10 @@
         },
 
         async setHidden(slug, name, hidden) {
-          const question = hidden
-            ? `Exclude ${name} from search? It will leave search, discovery and the fingerprint queue.`
-            : `Include ${name} in search again? It becomes searchable and fingerprintable again.`;
-          if (!confirm(question)) return;
           this.hidingSlug = slug;
+          this.adminAlert = hidden
+            ? `Excluding ${name} from search...`
+            : `Including ${name} in search...`;
           try {
             const resp = await fetch(
               '/admin/courses/' + encodeURIComponent(slug),
