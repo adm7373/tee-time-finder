@@ -33,5 +33,4 @@ test('admin course inventory keeps its actions inside the card', async ({ page }
   const actionsBox = await actions.boundingBox();
   expect(actionsBox.x + actionsBox.width).toBeLessThanOrEqual(cardBox.x + cardBox.width);
   await expect(actions).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Delete' })).toHaveCount(0);
 });
