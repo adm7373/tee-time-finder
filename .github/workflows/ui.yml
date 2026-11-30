@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   playwright:
-    name: Admin layout smoke test
+    name: UI smoke tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
