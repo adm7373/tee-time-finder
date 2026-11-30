@@ -63,7 +63,15 @@ OTHER_PROVIDERS: tuple[tuple[str, tuple[str, ...]], ...] = (
 #: one is recorded as ``members-only``: there is no public tee sheet to read, so
 #: no adapter could ever unlock it, and discovery should stop probing.
 MEMBER_PORTALS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("members-only", ("clubhouseonline",)),
+    (
+        "members-only",
+        (
+            "clubhouseonline",
+            "membersfirst",
+            "northstar",
+            "clubessential",
+        ),
+    ),
 )
 
 #: Paths on a course's own site that usually hold the booking link.
